@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sungai Kecil - Playlist Player</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding-bottom: 30px;
+        }
+
+        /* Header Style */
+        header {
+            background-color: #d2b48c; /* Coklat Muda */
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .header-title {
+            color: #ff69b4; /* Pink */
+            font-weight: bold;
+            font-size: 28px;
+            cursor: pointer;
+            user-select: none;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .search-icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 5px;
+        }
+
+        .search-icon-btn svg {
+            width: 32px;
+            height: 32px;
+            stroke: #ffffff;
+            stroke-width: 3;
+            fill: none;
+        }
+
+        /* Main Content Style */
+        main {
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .btn-orange {
+            background-color: #ff8c00; /* Orange */
+            color: #ffffff;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 25px; /* Sudut Lengkung */
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .btn-orange:hover {
+            background-color: #e07b00;
+        }
+
+        .btn-orange:active {
+            transform: scale(0.98);
+        }
+
+        .section-title {
+            font-size: 20px;
+            margin-bottom: 15px;
+            color: #ff8c00;
+            border-bottom: 2px solid #ff8c00;
+            padding-bottom: 5px;
+            display: inline-block;
+        }
+
+        /* Playlist Item Cards */
+        .playlist-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .playlist-card {
+            background-color: #333333; /* Abu-abu memanjang */
+            border: 2px solid transparent;
+            border-radius: 12px;
+            width: 100%;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            text-align: left;
+            transition: background-color 0.2s, border-color 0.2s;
+            position: relative;
+        }
+
+        .playlist-card:hover {
+            background-color: #444444;
+        }
+
+        .playlist-card.playing {
+            border-color: #ff69b4;
+            background-color: #2b2b2b;
+        }
+
+        .cover-wrapper {
+            width: 75px;
+            height: 75px;
+            flex-shrink: 0;
+            margin-right: 15px;
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #222;
+        }
+
+        .cover-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            aspect-ratio: 1 / 1; /* Rasio 1:1 Kotak */
+        }
+
+        .playlist-info {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .info-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ffffff;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .info-desc {
+            font-size: 13px;
+            color: #b3b3b3;
+            margin-bottom: 6px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .info-clicks {
+            font-size: 11px;
+            color: #ff8c00;
+            font-weight: 500;
+        }
+
+        .badge-new {
+            background-color: #ff69b4;
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+
+        /* Modals Structure */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-box {
+            background-color: #222222;
+            border: 2px solid #444;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 550px;
+            padding: 25px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.5);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-box h3 {
+            margin-bottom: 20px;
+            color: #ffffff;
+            font-size: 20px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: #cccccc;
+        }
+
+        .form-control {
+            width: 100%;
+            background-color: #333333;
+            border: 1px solid #555555;
+            color: #ffffff;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #ff8c00;
+        }
+
+        .dynamic-links-container {
+            max-height: 150px;
+            overflow-y: auto;
+            background: #1a1a1a;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            margin-bottom: 5px;
+        }
+
+        .dynamic-links-container .form-control {
+            margin-bottom: 8px;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 25px;
+            gap: 15px;
+        }
+
+        .btn-modal {
+            padding: 10px 20px;
+            font-size: 15px;
+            font-weight: bold;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .btn-gray {
+            background-color: #555555;
+            color: white;
+        }
+
+        .btn-gray:hover { background-color: #666666; }
+
+        .btn-red {
+            background-color: #d9534f;
+            color: white;
+        }
+
+        .btn-red:hover { background-color: #c9302c; }
+
+        /* Search Results inside Modals */
+        .search-results-list {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .search-item-row {
+            background-color: #333;
+            padding: 10px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .search-item-info {
+            overflow: hidden;
+        }
+
+        .search-item-title {
+            font-weight: bold;
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .search-item-desc {
+            font-size: 12px;
+            color: #aaa;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .btn-delete-x {
+            background-color: #d9534f;
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn-delete-x:hover {
+            background-color: #c9302c;
+        }
+
+        /* Small Audio Player Sticky Bar Notification */
+        .audio-status-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: #ff69b4;
+            color: black;
+            font-weight: bold;
+            text-align: center;
+            padding: 6px;
+            font-size: 13px;
+            display: none;
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title" id="admin-trigger-btn">Sungai Kecil</div>
+        <button class="search-icon-btn" id="search-trigger-btn" title="Cari Playlist">
+            <svg viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </button>
+    </header>
+
+    <main>
+        <div class="button-group">
+            <button class="btn-orange" style="cursor: default;">Playlist</button>
+            <button class="btn-orange" id="delete-trigger-btn">Hapus Playlist</button>
+        </div>
+
+        <div class="section-title">Daftar Putar</div>
+
+        <div class="playlist-container" id="main-playlist-list">
+            <p style="color: #888; text-align: center; margin-top: 20px;">Memuat playlist...</p>
+        </div>
+    </main>
+
+    <div class="audio-status-bar" id="audio-status-indicator">
+        Memutar: <span id="status-playlist-title">-</span> (<span id="status-track-index">0</span>/<span id="status-track-total">0</span>)
+    </div>
+
+
+    <div class="modal-overlay" id="pin-modal">
+        <div class="modal-box" style="max-width: 350px;">
+            <h3>Verifikasi Admin</h3>
+            <div class="form-group">
+                <label for="admin-pin-input">Masukkan PIN Kunci:</label>
+                <input type="password" id="admin-pin-input" class="form-control" placeholder="******" maxlength="6">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-modal btn-gray" id="pin-cancel-btn">Batal</button>
+                <button class="btn-modal btn-red" id="pin-submit-btn" style="background-color: #ff8c00;">Masuk</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="admin-modal">
+        <div class="modal-box">
+            <h3>Tambah Playlist Baru</h3>
+            
+            <div class="form-group">
+                <label>Link Audio Litterbox (Bisa Lebih dari Satu):</label>
+                <div class="dynamic-links-container" id="litterbox-inputs-wrapper">
+                    <input type="text" class="form-control litterbox-input" placeholder="Masukkan link dari litterbox">
+                </div>
+                <small style="color: #aaa; font-size: 11px;">* Kolom baru otomatis muncul setelah kolom terakhir diisi.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="input-title">Judul Playlist:</label>
+                <input type="text" id="input-title" class="form-control" placeholder="Masukkan judul playlist">
+            </div>
+
+            <div class="form-group">
+                <label for="input-desc">Deskripsi:</label>
+                <textarea id="input-desc" class="form-control" rows="3" placeholder="Masukkan deskripsi mengenai playlist ini"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="input-cover">Link Gambar Sampul:</label>
+                <input type="text" id="input-cover" class="form-control" placeholder="https://example.com/gambar.jpg">
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-modal btn-gray" id="admin-cancel-btn">Batal</button>
+                <button class="btn-modal btn-red" id="admin-submit-btn">Kirim</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="search-modal">
+        <div class="modal-box">
+            <h3>Cari Playlist</h3>
+            <div class="form-group" style="display: flex; gap: 10px; margin-bottom: 10px;">
+                <input type="text" id="search-main-input" class="form-control" placeholder="Ketik kata kunci judul atau deskripsi...">
+            </div>
+            
+            <div class="search-results-list" id="search-main-results">
+                <p style="color: #666; text-align: center; font-size: 14px;">Masukkan kata kunci untuk mencari.</p>
+            </div>
+            
+            <div class="modal-actions">
+                <button class="btn-modal btn-gray" id="search-close-btn" style="width: 100%;">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal-box">
+            <h3>Hapus Playlist</h3>
+            <div class="form-group" style="display: flex; gap: 10px;">
+                <input type="text" id="search-delete-input" class="form-control" placeholder="Cari playlist yang ingin dihapus...">
+                <button class="btn-orange" id="search-delete-btn" style="border-radius: 6px; padding: 0 20px;">Cari</button>
+            </div>
+
+            <div style="font-size: 13px; color: #ff8c00; margin-top: 10px; font-weight: bold;">Hasil Pencarian Mirip:</div>
+            <div class="search-results-list" id="search-delete-results">
+                <p style="color: #666; text-align: center; font-size: 14px;">Gunakan kolom cari di atas.</p>
+            </div>
+
+            <div class="modal-actions" style="margin-top: 15px;">
+                <button class="btn-modal btn-gray" id="delete-close-btn" style="width: 100%;">Batal</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Import Firebase v10 SDK Modules via CDN
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, push, onValue, update, increment, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // Konfigurasi Firebase SDK sesuai permintaan user
+        const firebaseConfig = {
+            apiKey: "AIzaSyDrEQ7GcPPo8CbqF0_dRwDlXSXbz1FsmPs",
+            authDomain: "hahahihi-5084e.firebaseapp.com",
+            databaseURL: "https://hahahihi-5084e-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "hahahihi-5084e",
+            storageBucket: "hahahihi-5084e.firebasestorage.app",
+            messagingSenderId: "691544964510",
+            appId: "1:691544964510:web:561a1aed05c8a8f5ff6a8f"
+        };
+
+        // Inisialisasi Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // State Global Aplikasi
+        let allPlaylists = []; // Menampung data realtime dari firebase
+        const ADMIN_PIN = "541268";
+
+        // State Audio Player Global
+        let audioPlayer = new Audio();
+        let currentPlaylistId = null;
+        let currentTrackIndex = 0;
+        let currentPlaylistTracks = [];
+        let consecutiveErrorsCount = 0;
+        let isAudioPlaying = false;
+
+        // Dom Elements
+        const mainPlaylistContainer = document.getElementById("main-playlist-list");
+        const litterboxInputsWrapper = document.getElementById("litterbox-inputs-wrapper");
+
+        // Helper fungsi Open / Close Modal Modals
+        function openModal(id) { document.getElementById(id).style.display = "flex"; }
+        function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+        // --- 1. PROMPT LOGIC & ADMIN VALIDATION ---
+        document.getElementById("admin-trigger-btn").addEventListener("click", () => {
+            document.getElementById("admin-pin-input").value = "";
+            openModal("pin-modal");
+        });
+        document.getElementById("pin-cancel-btn").addEventListener("click", () => closeModal("pin-modal"));
+        document.getElementById("pin-submit-btn").addEventListener("click", () => {
+            const enteredPin = document.getElementById("admin-pin-input").value.trim();
+            if (enteredPin === ADMIN_PIN) {
+                closeModal("pin-modal");
+                resetAdminForm();
+                openModal("admin-modal");
+            } else {
+                alert("PIN salah! Akses ditolak.");
+            }
+        });
+
+        // --- 2. DYNAMIC INPUT FOR LITTERBOX LINKS ---
+        litterboxInputsWrapper.addEventListener("input", (e) => {
+            if (e.target.classList.contains("litterbox-input")) {
+                const allInputs = litterboxInputsWrapper.querySelectorAll(".litterbox-input");
+                const lastInput = allInputs[allInputs.length - 1];
+                
+                // Jika input terakhir diisi, buat input baru kosong di bawahnya
+                if (lastInput.value.trim() !== "") {
+                    const newInput = document.createElement("input");
+                    newInput.type = "text";
+                    newInput.className = "form-control litterbox-input";
+                    newInput.placeholder = "Masukkan link litterbox lainnya (opsional)";
+                    litterboxInputsWrapper.appendChild(newInput);
+                }
+            }
+        });
+
+        function resetAdminForm() {
+            litterboxInputsWrapper.innerHTML = `<input type="text" class="form-control litterbox-input" placeholder="Masukkan link dari litterbox">`;
+            document.getElementById("input-title").value = "";
+            document.getElementById("input-desc").value = "";
+            document.getElementById("input-cover").value = "";
+        }
+
+        document.getElementById("admin-cancel-btn").addEventListener("click", () => closeModal("admin-modal"));
+        
+        // --- 3. SIMPAN DATA KE FIREBASE ---
+        document.getElementById("admin-submit-btn").addEventListener("click", () => {
+            const title = document.getElementById("input-title").value.trim();
+            const description = document.getElementById("input-desc").value.trim();
+            const coverUrl = document.getElementById("input-cover").value.trim() || "https://placehold.co/150?text=No+Cover";
+
+            // Ambil semua isi link litterbox yang valid (tidak kosong)
+            const inputElements = litterboxInputsWrapper.querySelectorAll(".litterbox-input");
+            const links = [];
+            inputElements.forEach(inp => {
+                if (inp.value.trim() !== "") {
+                    links.push(inp.value.trim());
+                }
+            });
+
+            if (!title || !description) {
+                alert("Judul dan Deskripsi wajib diisi!");
+                return;
+            }
+
+            // Kirim Objek baru ke Firebase
+            const playlistRef = ref(db, "playlists");
+            const newPlaylistRef = push(playlistRef);
+            
+            set(newPlaylistRef, {
+                title: title,
+                description: description,
+                coverUrl: coverUrl,
+                links: links,
+                clicks: 0,
+                createdAt: Date.now() // Untuk mendeteksi waktu rilis (24 jam)
+            }).then(() => {
+                closeModal("admin-modal");
+                alert("Playlist berhasil dikirim!");
+            }).catch((err) => {
+                alert("Gagal menyimpan data: " + err.message);
+            });
+        });
+
+        // --- 4. REALTIME LISTENER & RENDER PLAYLIST (URUTAN ATURAN BARU & TERBANYAK) ---
+        const dbPlaylistRef = ref(db, "playlists");
+        onValue(dbPlaylistRef, (snapshot) => {
+            const data = snapshot.val();
+            allPlaylists = [];
+            
+            if (data) {
+                for (let key in data) {
+                    allPlaylists.push({
+                        id: key,
+                        ...data[key]
+                    });
+                }
+            }
+            renderMainPlaylists();
+        });
+
+        function renderMainPlaylists() {
+            if (allPlaylists.length === 0) {
+                mainPlaylistContainer.innerHTML = `<p style="color: #888; text-align: center; margin-top: 20px;">Belum ada playlist tersedia.</p>`;
+                return;
+            }
+
+            const now = Date.now();
+            const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+            // Sorting Rules:
+            // 1. Playlist baru (< 24 jam) diprioritaskan tampil paling atas.
+            //    Jika sesama playlist baru, diurutkan dari yang paling gres (terbaru pembuatannya).
+            // 2. Playlist lama (> 24 jam) diurutkan berdasarkan klik terbanyak (paling banyak didengarkan).
+            const sortedPlaylists = [...allPlaylists].sort((a, b) => {
+                const aIsNew = (now - a.createdAt) < ONE_DAY_MS;
+                const bIsNew = (now - b.createdAt) < ONE_DAY_MS;
+
+                if (aIsNew && !bIsNew) return -1;
+                if (!aIsNew && bIsNew) return 1;
+                
+                if (aIsNew && bIsNew) {
+                    return b.createdAt - a.createdAt; // Terbaru di paling atas di antara sesama pendatang baru
+                }
+                
+                return b.clicks - a.clicks; // Berdasarkan klik terbanyak untuk playlist reguler/lama
+            });
+
+            mainPlaylistContainer.innerHTML = "";
+            sortedPlaylists.forEach(playlist => {
+                const isNewBadge = (now - playlist.createdAt) < ONE_DAY_MS;
+                
+                const card = document.createElement("button");
+                card.className = `playlist-card ${currentPlaylistId === playlist.id && isAudioPlaying ? 'playing' : ''}`;
+                card.id = `card-${playlist.id}`;
+                
+                card.innerHTML = `
+                    <div class="cover-wrapper">
+                        <img src="${escapeHtml(playlist.coverUrl)}" class="cover-img" alt="Cover">
+                    </div>
+                    <div class="playlist-info">
+                        <div class="info-title">
+                            ${escapeHtml(playlist.title)}
+                            ${isNewBadge ? '<span class="badge-new">BARU</span>' : ''}
+                        </div>
+                        <div class="info-desc">${escapeHtml(playlist.description)}</div>
+                        <div class="info-clicks">🎧 Didengarkan: <span id="click-count-${playlist.id}">${playlist.clicks || 0}</span> kali</div>
+                    </div>
+                `;
+
+                // Handle click pada item playlist utama untuk play/stop
+                card.addEventListener("click", () => handlePlaylistClick(playlist));
+                mainPlaylistContainer.appendChild(card);
+            });
+        }
+
+        // --- 5. INTUITIVE AUDIO PLAYER LOGIC ---
+        function handlePlaylistClick(playlist) {
+            // Jika klik pada playlist yang sedang diputar -> Toggle Play/Stop
+            if (currentPlaylistId === playlist.id) {
+                if (isAudioPlaying) {
+                    audioPlayer.pause();
+                    isAudioPlaying = false;
+                    document.getElementById(`card-${playlist.id}`)?.classList.remove("playing");
+                    updateStatusBarDisplay(playlist.title, false);
+                } else {
+                    audioPlayer.play().then(() => {
+                        isAudioPlaying = true;
+                        document.getElementById(`card-${playlist.id}`)?.classList.add("playing");
+                        updateStatusBarDisplay(playlist.title, true);
+                    }).catch(err => {
+                        handleTrackPlaybackError();
+                    });
+                }
+                return;
+            }
+
+            // Jika klik playlist baru yang berbeda:
+            // 1. Tambah Counter hit realtime di database Firebase
+            const clickUpdateRef = ref(db, `playlists/${playlist.id}`);
+            update(clickUpdateRef, { clicks: increment(1) });
+
+            // 2. Set State Audio ke playlist ini
+            currentPlaylistId = playlist.id;
+            currentPlaylistTracks = playlist.links || [];
+            currentTrackIndex = 0;
+            consecutiveErrorsCount = 0;
+
+            // Jika tidak ada link sama sekali di playlist, sistem langsung hapus karena sampah
+            if (currentPlaylistTracks.length === 0) {
+                alert("Playlist tidak memiliki link audio aktif! Menghapus otomatis...");
+                autoDeletePlaylist(playlist.id);
+                return;
+            }
+
+            playTrack();
+        }
+
+        function playTrack() {
+            if (currentTrackIndex >= currentPlaylistTracks.length) {
+                currentTrackIndex = 0; // Balik ke lagu awal berurutan (Looping berputar)
+            }
+
+            // Proteksi: Jika semua link di playlist ini dicoba dan gagal TOTAL (tidak bisa diplay semua)
+            if (consecutiveErrorsCount >= currentPlaylistTracks.length) {
+                alert(`Playlist bermasalah! Semua link audio mati/rusak. Sistem menghapus playlist ini secara permanen.`);
+                autoDeletePlaylist(currentPlaylistId);
+                return;
+            }
+
+            const currentPlaylistObj = allPlaylists.find(p => p.id === currentPlaylistId);
+            const titleText = currentPlaylistObj ? currentPlaylistObj.title : "Playlist";
+
+            const trackUrl = currentPlaylistTracks[currentTrackIndex];
+            audioPlayer.src = trackUrl;
+            
+            // Tampilkan bar status pemutaran
+            updateStatusBarDisplay(titleText, true);
+
+            audioPlayer.play().then(() => {
+                isAudioPlaying = true;
+                // Update visual border pada list utama
+                document.querySelectorAll(".playlist-card").forEach(el => el.classList.remove("playing"));
+                document.getElementById(`card-${currentPlaylistId}`)?.classList.add("playing");
+            }).catch(err => {
+                // Tangani jika link mati saat awal play digagalkan browser/error resource
+                handleTrackPlaybackError();
+            });
+        }
+
+        // Event handler bawaan objek Audio HTML5
+        audioPlayer.onended = () => {
+            // Jika lagu selesai, lanjut ke lagu berikutnya secara damai
+            consecutiveErrorsCount = 0; // Reset counter error karena berhasil terputar utuh
+            currentTrackIndex++;
+            playTrack();
+        };
+
+        audioPlayer.onerror = () => {
+            // Terjadi error saat tengah memuat link (Link mati/Tak ada isi audio)
+            handleTrackPlaybackError();
+        };
+
+        function handleTrackPlaybackError() {
+            consecutiveErrorsCount++;
+            currentTrackIndex++; // Dilompati langsung ke link berikutnya
+            playTrack();
+        }
+
+        function autoDeletePlaylist(id) {
+            // Stop player jika yang didelete adalah playlist aktif berjalan
+            if (currentPlaylistId === id) {
+                audioPlayer.pause();
+                currentPlaylistId = null;
+                isAudioPlaying = false;
+                document.getElementById("audio-status-indicator").style.display = "none";
+            }
+            remove(ref(db, `playlists/${id}`));
+        }
+
+        function updateStatusBarDisplay(title, playing) {
+            const bar = document.getElementById("audio-status-indicator");
+            if (!playing) {
+                bar.style.backgroundColor = "#555555";
+                bar.innerHTML = `Dijeda: <span>${escapeHtml(title)}</span>`;
+                return;
+            }
+            bar.style.backgroundColor = "#ff69b4";
+            bar.style.display = "block";
+            document.getElementById("status-playlist-title").innerText = title;
+            document.getElementById("status-track-index").innerText = currentTrackIndex + 1;
+            document.getElementById("status-track-total").innerText = currentPlaylistTracks.length;
+        }
+
+
+        // --- 6. POP UP UTAMA KACA PEMBESAR (SEARCH FILTER FUNCTION) ---
+        const searchMainInput = document.getElementById("search-main-input");
+        const searchMainResults = document.getElementById("search-main-results");
+
+        document.getElementById("search-trigger-btn").addEventListener("click", () => {
+            searchMainInput.value = "";
+            searchMainResults.innerHTML = `<p style="color: #666; text-align: center; font-size: 14px;">Masukkan kata kunci untuk mencari.</p>`;
+            openModal("search-modal");
+        });
+        document.getElementById("search-close-btn").addEventListener("click", () => closeModal("search-modal"));
+
+        // Trigger pencarian live/realtime saat mengetik keyword
+        searchMainInput.addEventListener("input", () => {
+            const query = searchMainInput.value.trim().toLowerCase();
+            if (query === "") {
+                searchMainResults.innerHTML = `<p style="color: #666; text-align: center; font-size: 14px;">Masukkan kata kunci untuk mencari.</p>`;
+                return;
+            }
+
+            // Cari kemiripan substring pada Judul dan Deskripsi playlist
+            const filtered = allPlaylists.filter(p => 
+                p.title.toLowerCase().includes(query) || 
+                p.description.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                searchMainResults.innerHTML = `<p style="color: #888; text-align: center; font-size: 14px;">Tidak ada playlist yang mirip.</p>`;
+                return;
+            }
+
+            searchMainResults.innerHTML = "";
+            filtered.forEach(p => {
+                const div = document.createElement("div");
+                div.className = "search-item-row";
+                div.style.cursor = "pointer";
+                div.innerHTML = `
+                    <div class="search-item-info">
+                        <div class="search-item-title">${escapeHtml(p.title)}</div>
+                        <div class="search-item-desc">${escapeHtml(p.description)}</div>
+                    </div>
+                    <span style="font-size: 11px; color:#ff8c00; flex-shrink:0;">🎧 ${p.clicks || 0}</span>
+                `;
+                // Klik hasil pencarian langsung memutar lagu bersangkutan
+                div.addEventListener("click", () => {
+                    closeModal("search-modal");
+                    handlePlaylistClick(p);
+                    // Scroll ke card asli agar user tahu posisinya
+                    document.getElementById(`card-${p.id}`)?.scrollIntoView({ behavior: 'smooth' });
+                });
+                searchMainResults.appendChild(div);
+            });
+        });
+
+
+        // --- 7. POP UP HAPUS PLAYLIST (SEARCH DENGAN KLIK TOMBOL X PERMANEN) ---
+        const searchDeleteInput = document.getElementById("search-delete-input");
+        const searchDeleteResults = document.getElementById("search-delete-results");
+
+        document.getElementById("delete-trigger-btn").addEventListener("click", () => {
+            searchDeleteInput.value = "";
+            searchDeleteResults.innerHTML = `<p style="color: #666; text-align: center; font-size: 14px;">Gunakan kolom cari di atas.</p>`;
+            openModal("delete-modal");
+        });
+        document.getElementById("delete-close-btn").addEventListener("click", () => closeModal("delete-modal"));
+
+        document.getElementById("search-delete-btn").addEventListener("click", executeDeleteSearch);
+        searchDeleteInput.addEventListener("keyup", (e) => { if(e.key === 'Enter') executeDeleteSearch(); });
+
+        function executeDeleteSearch() {
+            const query = searchDeleteInput.value.trim().toLowerCase();
+            if (query === "") {
+                searchDeleteResults.innerHTML = `<p style="color: #666; text-align: center; font-size: 14px;">Ketik kata kunci pencarian terlebih dahulu!</p>`;
+                return;
+            }
+
+            const filtered = allPlaylists.filter(p => 
+                p.title.toLowerCase().includes(query) || 
+                p.description.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                searchDeleteResults.innerHTML = `<p style="color: #888; text-align: center; font-size: 14px;">Tidak ditemukan playlist yang mirip.</p>`;
+                return;
+            }
+
+            searchDeleteResults.innerHTML = "";
+            filtered.forEach(p => {
+                const row = document.createElement("div");
+                row.className = "search-item-row";
+                row.innerHTML = `
+                    <div class="search-item-info">
+                        <div class="search-item-title">${escapeHtml(p.title)}</div>
+                        <div class="search-item-desc">${escapeHtml(p.description)}</div>
+                    </div>
+                    <button class="btn-delete-x" title="Hapus Permanen">X</button>
+                `;
+
+                // Event listener Tombol X untuk menghapus permanen semua database & langsung tutup pop up
+                row.querySelector(".btn-delete-x").addEventListener("click", (e) => {
+                    e.stopPropagation(); // Mencegah bubble event
+                    if (confirm(`Apakah Anda yakin ingin menghapus playlist "${p.title}" secara PERMANEN dari database?`)) {
+                        autoDeletePlaylist(p.id);
+                        closeModal("delete-modal"); // Sesuai instruksi: "dan langsung pop up hilang"
+                        alert("Playlist telah berhasil dihapus permanen.");
+                    }
+                });
+
+                searchDeleteResults.appendChild(row);
+            });
+        }
+
+        // Sanitisasi HTML string mencegah XSS Injection
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+    </script>
+</body>
+</html>
+

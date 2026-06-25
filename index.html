@@ -140,7 +140,7 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
-            aspect-ratio: 1 / 1; /* Rasio 1:1 Kotak */
+            aspect-ratio: 1 / 1;
         }
 
         .playlist-info {
@@ -246,20 +246,6 @@
         .form-control:focus {
             outline: none;
             border-color: #ff8c00;
-        }
-
-        .dynamic-links-container {
-            max-height: 150px;
-            overflow-y: auto;
-            background: #1a1a1a;
-            padding: 10px;
-            border-radius: 6px;
-            border: 1px solid #444;
-            margin-bottom: 5px;
-        }
-
-        .dynamic-links-container .form-control {
-            margin-bottom: 8px;
         }
 
         .modal-actions {
@@ -383,7 +369,6 @@
 
     <main>
         <div class="section-title">Daftar Putar</div>
-
         <div class="playlist-container" id="main-playlist-list">
             <p style="color: #888; text-align: center; margin-top: 20px;">Memuat playlist...</p>
         </div>
@@ -393,7 +378,7 @@
         Memutar: <span id="status-playlist-title">-</span> (<span id="status-track-index">0</span>/<span id="status-track-total">0</span>)
     </div>
 
-
+    <!-- PIN Modal -->
     <div class="modal-overlay" id="pin-modal">
         <div class="modal-box" style="max-width: 350px;">
             <h3>Verifikasi Admin</h3>
@@ -408,16 +393,15 @@
         </div>
     </div>
 
+    <!-- Admin Manage Modal -->
     <div class="modal-overlay" id="admin-modal">
         <div class="modal-box">
             <h3>Kelola Playlist</h3>
             
             <div class="form-group">
-                <label>Link Audio Catbox (Bisa Lebih dari Satu):</label>
-                <div class="dynamic-links-container" id="catbox-inputs-wrapper">
-                    <input type="text" class="form-control catbox-input" placeholder="Masukkan link dari catbox (.mp3)">
-                </div>
-                <small style="color: #aaa; font-size: 11px;">* Kolom baru otomatis muncul setelah kolom terakhir diisi.</small>
+                <label for="input-links-bulk">Link Audio Catbox (Bisa Paste Sekaligus):</label>
+                <textarea id="input-links-bulk" class="form-control" rows="5" placeholder="https://files.catbox.moe/lagu1.mp3&#10;https://files.catbox.moe/lagu2.mp3&#10;https://files.catbox.moe/lagu3.mp3"></textarea>
+                <small style="color: #aaa; font-size: 11px;">* Masukkan satu link per baris (tekan Enter untuk link berikutnya).</small>
             </div>
 
             <div class="form-group">
@@ -446,23 +430,23 @@
         </div>
     </div>
 
+    <!-- Main Search Modal -->
     <div class="modal-overlay" id="search-modal">
         <div class="modal-box">
             <h3>Cari Playlist</h3>
             <div class="form-group" style="display: flex; gap: 10px; margin-bottom: 10px;">
                 <input type="text" id="search-main-input" class="form-control" placeholder="Ketik kata kunci judul atau deskripsi...">
             </div>
-            
             <div class="search-results-list" id="search-main-results">
                 <p style="color: #666; text-align: center; font-size: 14px;">Masukkan kata kunci untuk mencari.</p>
             </div>
-            
             <div class="modal-actions">
                 <button class="btn-modal btn-gray" id="search-close-btn" style="width: 100%;">Tutup</button>
             </div>
         </div>
     </div>
 
+    <!-- Delete Playlist Modal -->
     <div class="modal-overlay" id="delete-modal">
         <div class="modal-box">
             <h3>Hapus Playlist</h3>
@@ -470,12 +454,10 @@
                 <input type="text" id="search-delete-input" class="form-control" placeholder="Cari playlist yang ingin dihapus...">
                 <button class="btn-orange" id="search-delete-btn" style="border-radius: 6px; padding: 0 20px;">Cari</button>
             </div>
-
             <div style="font-size: 13px; color: #ff8c00; margin-top: 10px; font-weight: bold;">Hasil Pencarian Mirip:</div>
             <div class="search-results-list" id="search-delete-results">
                 <p style="color: #666; text-align: center; font-size: 14px;">Gunakan kolom cari di atas.</p>
             </div>
-
             <div class="modal-actions" style="margin-top: 15px;">
                 <button class="btn-modal btn-gray" id="delete-close-btn" style="width: 100%;">Tutup & Kembali</button>
             </div>
@@ -487,7 +469,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getDatabase, ref, set, push, onValue, update, increment, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        // Konfigurasi Firebase SDK
         const firebaseConfig = {
             apiKey: "AIzaSyDrEQ7GcPPo8CbqF0_dRwDlXSXbz1FsmPs",
             authDomain: "hahahihi-5084e.firebaseapp.com",
@@ -501,11 +482,9 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
-        // State Global Aplikasi
         let allPlaylists = [];
         const ADMIN_PIN = "541268";
 
-        // State Audio Player Global
         let audioPlayer = new Audio();
         let currentPlaylistId = null;
         let currentTrackIndex = 0;
@@ -514,7 +493,6 @@
         let isAudioPlaying = false;
 
         const mainPlaylistContainer = document.getElementById("main-playlist-list");
-        const catboxInputsWrapper = document.getElementById("catbox-inputs-wrapper");
 
         function openModal(id) { document.getElementById(id).style.display = "flex"; }
         function closeModal(id) { document.getElementById(id).style.display = "none"; }
@@ -541,24 +519,8 @@
             }
         });
 
-        // --- 2. DYNAMIC INPUT FOR CATBOX LINKS ---
-        catboxInputsWrapper.addEventListener("input", (e) => {
-            if (e.target.classList.contains("catbox-input")) {
-                const allInputs = catboxInputsWrapper.querySelectorAll(".catbox-input");
-                const lastInput = allInputs[allInputs.length - 1];
-                
-                if (lastInput.value.trim() !== "") {
-                    const newInput = document.createElement("input");
-                    newInput.type = "text";
-                    newInput.className = "form-control catbox-input";
-                    newInput.placeholder = "Masukkan link catbox lainnya (opsional)";
-                    catboxInputsWrapper.appendChild(newInput);
-                }
-            }
-        });
-
         function resetAdminForm() {
-            catboxInputsWrapper.innerHTML = `<input type="text" class="form-control catbox-input" placeholder="Masukkan link dari catbox (.mp3)">`;
+            document.getElementById("input-links-bulk").value = "";
             document.getElementById("input-title").value = "";
             document.getElementById("input-desc").value = "";
             document.getElementById("input-cover").value = "";
@@ -566,22 +528,25 @@
 
         document.getElementById("admin-cancel-btn").addEventListener("click", () => closeModal("admin-modal"));
         
-        // --- 3. SIMPAN DATA KE FIREBASE ---
+        // --- 2. SIMPAN DATA KE FIREBASE (LOGIKA PASTE SEKALIGUS) ---
         document.getElementById("admin-submit-btn").addEventListener("click", () => {
             const title = document.getElementById("input-title").value.trim();
             const description = document.getElementById("input-desc").value.trim();
             const coverUrl = document.getElementById("input-cover").value.trim() || "https://placehold.co/150?text=No+Cover";
+            const bulkLinksText = document.getElementById("input-links-bulk").value;
 
-            const inputElements = catboxInputsWrapper.querySelectorAll(".catbox-input");
-            const links = [];
-            inputElements.forEach(inp => {
-                if (inp.value.trim() !== "") {
-                    links.push(inp.value.trim());
-                }
-            });
+            // Proses teks bulk menjadi array link murni (dipisahkan per baris baru / enter)
+            const links = bulkLinksText.split('\n')
+                                       .map(link => link.trim())
+                                       .filter(link => link !== "");
 
             if (!title || !description) {
                 alert("Judul dan Deskripsi wajib diisi!");
+                return;
+            }
+
+            if (links.length === 0) {
+                alert("Wajib memasukkan minimal satu link audio!");
                 return;
             }
 
@@ -597,13 +562,13 @@
                 createdAt: Date.now()
             }).then(() => {
                 closeModal("admin-modal");
-                alert("Playlist berhasil dikirim!");
+                alert("Playlist berhasil dikirim dengan " + links.length + " lagu!");
             }).catch((err) => {
                 alert("Gagal menyimpan data: " + err.message);
             });
         });
 
-        // --- 4. REALTIME LISTENER & RENDER PLAYLIST (BACKWARD COMPATIBLE SCHEMAS) ---
+        // --- 3. REALTIME LISTENER & RENDER PLAYLIST ---
         const dbPlaylistRef = ref(db, "playlists");
         onValue(dbPlaylistRef, (snapshot) => {
             const data = snapshot.val();
@@ -612,7 +577,6 @@
             if (data) {
                 for (let key in data) {
                     const rawData = data[key];
-                    // Toleransi skema database lama (jika ada field audioUrl / cover)
                     let normalizedLinks = rawData.links || rawData.audioUrl || [];
                     if (typeof normalizedLinks === 'string') {
                         normalizedLinks = [normalizedLinks];
@@ -679,7 +643,7 @@
             });
         }
 
-        // --- 5. AUDIO PLAYER LOGIC (HANYA LONCAT JIKA SEBUAH LINK MATI) ---
+        // --- 4. AUDIO PLAYER LOGIC ---
         function handlePlaylistClick(playlist) {
             if (currentPlaylistId === playlist.id) {
                 if (isAudioPlaying) {
@@ -719,18 +683,14 @@
             if (currentPlaylistTracks.length === 0) return;
 
             if (currentTrackIndex >= currentPlaylistTracks.length) {
-                currentTrackIndex = 0; // Looping balik ke track pertama
+                currentTrackIndex = 0; 
             }
 
-            // Jika semua link di playlist tersebut bermasalah (consecutive error menyamai jumlah total track)
             if (consecutiveErrorsCount >= currentPlaylistTracks.length) {
                 console.log("Semua link audio di playlist ini tidak valid/mati.");
-                
-                // Beri info visual di bar bawah tanpa menghapus data apa pun dari database
                 const bar = document.getElementById("audio-status-indicator");
                 bar.style.backgroundColor = "#555555";
                 bar.innerHTML = `Semua link mati / tidak didukung browser.`;
-                
                 isAudioPlaying = false;
                 document.querySelectorAll(".playlist-card").forEach(el => el.classList.remove("playing"));
                 return;
@@ -746,7 +706,7 @@
 
             audioPlayer.play().then(() => {
                 isAudioPlaying = true;
-                consecutiveErrorsCount = 0; // Reset counter error berturut-turut karena berhasil diputar
+                consecutiveErrorsCount = 0; 
                 document.querySelectorAll(".playlist-card").forEach(el => el.classList.remove("playing"));
                 document.getElementById(`card-${currentPlaylistId}`)?.classList.add("playing");
             }).catch(err => {
@@ -764,7 +724,6 @@
             if (audioPlayer.src) handleTrackPlaybackError();
         };
 
-        // Otomatis meloncat ke track berikutnya jika terjadi error tautan
         function handleTrackPlaybackError() {
             consecutiveErrorsCount++;
             currentTrackIndex++; 
@@ -786,8 +745,7 @@
             document.getElementById("status-track-total").innerText = currentPlaylistTracks.length;
         }
 
-
-        // --- 6. POP UP CARI UTAMA ---
+        // --- 5. SEARCH LOGIC ---
         const searchMainInput = document.getElementById("search-main-input");
         const searchMainResults = document.getElementById("search-main-results");
 
@@ -836,8 +794,7 @@
             });
         });
 
-
-        // --- 7. POP UP HAPUS PLAYLIST (MANUAL OLEH ADMIN) ---
+        // --- 6. DELETE LOGIC ---
         const searchDeleteInput = document.getElementById("search-delete-input");
         const searchDeleteResults = document.getElementById("search-delete-results");
 

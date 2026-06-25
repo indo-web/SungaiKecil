@@ -66,13 +66,6 @@
             margin: 0 auto;
         }
 
-        .button-group {
-            display: flex;
-            gap: 15px;
-            margin-bottom: 25px;
-            flex-wrap: wrap;
-        }
-
         .btn-orange {
             background-color: #ff8c00; /* Orange */
             color: #ffffff;
@@ -389,11 +382,6 @@
     </header>
 
     <main>
-        <div class="button-group">
-            <button class="btn-orange" style="cursor: default;">Playlist</button>
-            <button class="btn-orange" id="delete-trigger-btn">Hapus Playlist</button>
-        </div>
-
         <div class="section-title">Daftar Putar</div>
 
         <div class="playlist-container" id="main-playlist-list">
@@ -422,7 +410,7 @@
 
     <div class="modal-overlay" id="admin-modal">
         <div class="modal-box">
-            <h3>Tambah Playlist Baru</h3>
+            <h3>Kelola Playlist</h3>
             
             <div class="form-group">
                 <label>Link Audio Litterbox (Bisa Lebih dari Satu):</label>
@@ -450,6 +438,10 @@
             <div class="modal-actions">
                 <button class="btn-modal btn-gray" id="admin-cancel-btn">Batal</button>
                 <button class="btn-modal btn-red" id="admin-submit-btn">Kirim</button>
+            </div>
+
+            <div style="margin-top: 25px; border-top: 1px solid #444; padding-top: 20px;">
+                <button class="btn-orange" id="delete-trigger-btn" style="width: 100%; font-size: 15px;">Hapus Playlist</button>
             </div>
         </div>
     </div>
@@ -485,7 +477,7 @@
             </div>
 
             <div class="modal-actions" style="margin-top: 15px;">
-                <button class="btn-modal btn-gray" id="delete-close-btn" style="width: 100%;">Batal</button>
+                <button class="btn-modal btn-gray" id="delete-close-btn" style="width: 100%;">Tutup & Kembali</button>
             </div>
         </div>
     </div>
@@ -496,7 +488,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getDatabase, ref, set, push, onValue, update, increment, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        // Konfigurasi Firebase SDK sesuai permintaan user
+        // Konfigurasi Firebase SDK
         const firebaseConfig = {
             apiKey: "AIzaSyDrEQ7GcPPo8CbqF0_dRwDlXSXbz1FsmPs",
             authDomain: "hahahihi-5084e.firebaseapp.com",
@@ -512,7 +504,7 @@
         const db = getDatabase(app);
 
         // State Global Aplikasi
-        let allPlaylists = []; // Menampung data realtime dari firebase
+        let allPlaylists = [];
         const ADMIN_PIN = "541268";
 
         // State Audio Player Global
@@ -527,7 +519,7 @@
         const mainPlaylistContainer = document.getElementById("main-playlist-list");
         const litterboxInputsWrapper = document.getElementById("litterbox-inputs-wrapper");
 
-        // Helper fungsi Open / Close Modal Modals
+        // Helper fungsi Open / Close Modal
         function openModal(id) { document.getElementById(id).style.display = "flex"; }
         function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
@@ -536,6 +528,12 @@
             document.getElementById("admin-pin-input").value = "";
             openModal("pin-modal");
         });
+        
+        // Fitur tekan 'Enter' saat mengisi PIN
+        document.getElementById("admin-pin-input").addEventListener("keyup", (e) => {
+            if (e.key === "Enter") document.getElementById("pin-submit-btn").click();
+        });
+
         document.getElementById("pin-cancel-btn").addEventListener("click", () => closeModal("pin-modal"));
         document.getElementById("pin-submit-btn").addEventListener("click", () => {
             const enteredPin = document.getElementById("admin-pin-input").value.trim();
@@ -639,22 +637,14 @@
             const now = Date.now();
             const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-            // Sorting Rules:
-            // 1. Playlist baru (< 24 jam) diprioritaskan tampil paling atas.
-            //    Jika sesama playlist baru, diurutkan dari yang paling gres (terbaru pembuatannya).
-            // 2. Playlist lama (> 24 jam) diurutkan berdasarkan klik terbanyak (paling banyak didengarkan).
             const sortedPlaylists = [...allPlaylists].sort((a, b) => {
                 const aIsNew = (now - a.createdAt) < ONE_DAY_MS;
                 const bIsNew = (now - b.createdAt) < ONE_DAY_MS;
 
                 if (aIsNew && !bIsNew) return -1;
                 if (!aIsNew && bIsNew) return 1;
-                
-                if (aIsNew && bIsNew) {
-                    return b.createdAt - a.createdAt; // Terbaru di paling atas di antara sesama pendatang baru
-                }
-                
-                return b.clicks - a.clicks; // Berdasarkan klik terbanyak untuk playlist reguler/lama
+                if (aIsNew && bIsNew) return b.createdAt - a.createdAt; 
+                return b.clicks - a.clicks; 
             });
 
             mainPlaylistContainer.innerHTML = "";
@@ -761,14 +751,12 @@
 
         // Event handler bawaan objek Audio HTML5
         audioPlayer.onended = () => {
-            // Jika lagu selesai, lanjut ke lagu berikutnya secara damai
-            consecutiveErrorsCount = 0; // Reset counter error karena berhasil terputar utuh
+            consecutiveErrorsCount = 0; 
             currentTrackIndex++;
             playTrack();
         };
 
         audioPlayer.onerror = () => {
-            // Terjadi error saat tengah memuat link (Link mati/Tak ada isi audio)
             handleTrackPlaybackError();
         };
 
@@ -815,7 +803,6 @@
         });
         document.getElementById("search-close-btn").addEventListener("click", () => closeModal("search-modal"));
 
-        // Trigger pencarian live/realtime saat mengetik keyword
         searchMainInput.addEventListener("input", () => {
             const query = searchMainInput.value.trim().toLowerCase();
             if (query === "") {
@@ -823,7 +810,6 @@
                 return;
             }
 
-            // Cari kemiripan substring pada Judul dan Deskripsi playlist
             const filtered = allPlaylists.filter(p => 
                 p.title.toLowerCase().includes(query) || 
                 p.description.toLowerCase().includes(query)
@@ -846,11 +832,9 @@
                     </div>
                     <span style="font-size: 11px; color:#ff8c00; flex-shrink:0;">🎧 ${p.clicks || 0}</span>
                 `;
-                // Klik hasil pencarian langsung memutar lagu bersangkutan
                 div.addEventListener("click", () => {
                     closeModal("search-modal");
                     handlePlaylistClick(p);
-                    // Scroll ke card asli agar user tahu posisinya
                     document.getElementById(`card-${p.id}`)?.scrollIntoView({ behavior: 'smooth' });
                 });
                 searchMainResults.appendChild(div);
@@ -858,16 +842,23 @@
         });
 
 
-        // --- 7. POP UP HAPUS PLAYLIST (SEARCH DENGAN KLIK TOMBOL X PERMANEN) ---
+        // --- 7. POP UP HAPUS PLAYLIST (HANYA DARI POP-UP ADMIN) ---
         const searchDeleteInput = document.getElementById("search-delete-input");
         const searchDeleteResults = document.getElementById("search-delete-results");
 
+        // Ketika tombol hapus di dalam panel admin diklik:
         document.getElementById("delete-trigger-btn").addEventListener("click", () => {
+            closeModal("admin-modal"); // Menutup pop-up Admin terlebih dahulu
             searchDeleteInput.value = "";
             searchDeleteResults.innerHTML = `<p style="color: #666; text-align: center; font-size: 14px;">Gunakan kolom cari di atas.</p>`;
             openModal("delete-modal");
         });
-        document.getElementById("delete-close-btn").addEventListener("click", () => closeModal("delete-modal"));
+        
+        // Tombol kembali di pop-up hapus mengembalikan admin ke pop-up kelola playlist
+        document.getElementById("delete-close-btn").addEventListener("click", () => {
+            closeModal("delete-modal");
+            openModal("admin-modal");
+        });
 
         document.getElementById("search-delete-btn").addEventListener("click", executeDeleteSearch);
         searchDeleteInput.addEventListener("keyup", (e) => { if(e.key === 'Enter') executeDeleteSearch(); });
@@ -901,12 +892,12 @@
                     <button class="btn-delete-x" title="Hapus Permanen">X</button>
                 `;
 
-                // Event listener Tombol X untuk menghapus permanen semua database & langsung tutup pop up
+                // Event listener Tombol X untuk menghapus permanen
                 row.querySelector(".btn-delete-x").addEventListener("click", (e) => {
-                    e.stopPropagation(); // Mencegah bubble event
+                    e.stopPropagation(); 
                     if (confirm(`Apakah Anda yakin ingin menghapus playlist "${p.title}" secara PERMANEN dari database?`)) {
                         autoDeletePlaylist(p.id);
-                        closeModal("delete-modal"); // Sesuai instruksi: "dan langsung pop up hilang"
+                        closeModal("delete-modal"); 
                         alert("Playlist telah berhasil dihapus permanen.");
                     }
                 });
@@ -929,4 +920,3 @@
     </script>
 </body>
 </html>
-

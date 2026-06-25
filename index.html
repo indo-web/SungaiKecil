@@ -413,9 +413,9 @@
             <h3>Kelola Playlist</h3>
             
             <div class="form-group">
-                <label>Link Audio Litterbox (Bisa Lebih dari Satu):</label>
-                <div class="dynamic-links-container" id="litterbox-inputs-wrapper">
-                    <input type="text" class="form-control litterbox-input" placeholder="Masukkan link dari litterbox">
+                <label>Link Audio Catbox (Bisa Lebih dari Satu):</label>
+                <div class="dynamic-links-container" id="catbox-inputs-wrapper">
+                    <input type="text" class="form-control catbox-input" placeholder="Masukkan link dari catbox (.mp3)">
                 </div>
                 <small style="color: #aaa; font-size: 11px;">* Kolom baru otomatis muncul setelah kolom terakhir diisi.</small>
             </div>
@@ -431,8 +431,8 @@
             </div>
 
             <div class="form-group">
-                <label for="input-cover">Link Gambar Sampul:</label>
-                <input type="text" id="input-cover" class="form-control" placeholder="https://example.com/gambar.jpg">
+                <label for="input-cover">Link Gambar Sampul Catbox/Imgur:</label>
+                <input type="text" id="input-cover" class="form-control" placeholder="https://files.catbox.moe/contoh.jpg">
             </div>
 
             <div class="modal-actions">
@@ -484,7 +484,6 @@
 
 
     <script type="module">
-        // Import Firebase v10 SDK Modules via CDN
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getDatabase, ref, set, push, onValue, update, increment, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
@@ -499,7 +498,6 @@
             appId: "1:691544964510:web:561a1aed05c8a8f5ff6a8f"
         };
 
-        // Inisialisasi Firebase
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
@@ -515,21 +513,18 @@
         let consecutiveErrorsCount = 0;
         let isAudioPlaying = false;
 
-        // Dom Elements
         const mainPlaylistContainer = document.getElementById("main-playlist-list");
-        const litterboxInputsWrapper = document.getElementById("litterbox-inputs-wrapper");
+        const catboxInputsWrapper = document.getElementById("catbox-inputs-wrapper");
 
-        // Helper fungsi Open / Close Modal
         function openModal(id) { document.getElementById(id).style.display = "flex"; }
         function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
-        // --- 1. PROMPT LOGIC & ADMIN VALIDATION ---
+        // --- 1. ADMIN VALIDATION ---
         document.getElementById("admin-trigger-btn").addEventListener("click", () => {
             document.getElementById("admin-pin-input").value = "";
             openModal("pin-modal");
         });
         
-        // Fitur tekan 'Enter' saat mengisi PIN
         document.getElementById("admin-pin-input").addEventListener("keyup", (e) => {
             if (e.key === "Enter") document.getElementById("pin-submit-btn").click();
         });
@@ -546,25 +541,24 @@
             }
         });
 
-        // --- 2. DYNAMIC INPUT FOR LITTERBOX LINKS ---
-        litterboxInputsWrapper.addEventListener("input", (e) => {
-            if (e.target.classList.contains("litterbox-input")) {
-                const allInputs = litterboxInputsWrapper.querySelectorAll(".litterbox-input");
+        // --- 2. DYNAMIC INPUT FOR CATBOX LINKS ---
+        catboxInputsWrapper.addEventListener("input", (e) => {
+            if (e.target.classList.contains("catbox-input")) {
+                const allInputs = catboxInputsWrapper.querySelectorAll(".catbox-input");
                 const lastInput = allInputs[allInputs.length - 1];
                 
-                // Jika input terakhir diisi, buat input baru kosong di bawahnya
                 if (lastInput.value.trim() !== "") {
                     const newInput = document.createElement("input");
                     newInput.type = "text";
-                    newInput.className = "form-control litterbox-input";
-                    newInput.placeholder = "Masukkan link litterbox lainnya (opsional)";
-                    litterboxInputsWrapper.appendChild(newInput);
+                    newInput.className = "form-control catbox-input";
+                    newInput.placeholder = "Masukkan link catbox lainnya (opsional)";
+                    catboxInputsWrapper.appendChild(newInput);
                 }
             }
         });
 
         function resetAdminForm() {
-            litterboxInputsWrapper.innerHTML = `<input type="text" class="form-control litterbox-input" placeholder="Masukkan link dari litterbox">`;
+            catboxInputsWrapper.innerHTML = `<input type="text" class="form-control catbox-input" placeholder="Masukkan link dari catbox (.mp3)">`;
             document.getElementById("input-title").value = "";
             document.getElementById("input-desc").value = "";
             document.getElementById("input-cover").value = "";
@@ -578,8 +572,7 @@
             const description = document.getElementById("input-desc").value.trim();
             const coverUrl = document.getElementById("input-cover").value.trim() || "https://placehold.co/150?text=No+Cover";
 
-            // Ambil semua isi link litterbox yang valid (tidak kosong)
-            const inputElements = litterboxInputsWrapper.querySelectorAll(".litterbox-input");
+            const inputElements = catboxInputsWrapper.querySelectorAll(".catbox-input");
             const links = [];
             inputElements.forEach(inp => {
                 if (inp.value.trim() !== "") {
@@ -592,7 +585,6 @@
                 return;
             }
 
-            // Kirim Objek baru ke Firebase
             const playlistRef = ref(db, "playlists");
             const newPlaylistRef = push(playlistRef);
             
@@ -602,7 +594,7 @@
                 coverUrl: coverUrl,
                 links: links,
                 clicks: 0,
-                createdAt: Date.now() // Untuk mendeteksi waktu rilis (24 jam)
+                createdAt: Date.now()
             }).then(() => {
                 closeModal("admin-modal");
                 alert("Playlist berhasil dikirim!");
@@ -611,7 +603,7 @@
             });
         });
 
-        // --- 4. REALTIME LISTENER & RENDER PLAYLIST (URUTAN ATURAN BARU & TERBANYAK) ---
+        // --- 4. REALTIME LISTENER & RENDER PLAYLIST (BACKWARD COMPATIBLE SCHEMAS) ---
         const dbPlaylistRef = ref(db, "playlists");
         onValue(dbPlaylistRef, (snapshot) => {
             const data = snapshot.val();
@@ -619,9 +611,22 @@
             
             if (data) {
                 for (let key in data) {
+                    const rawData = data[key];
+                    // Toleransi skema database lama (jika ada field audioUrl / cover)
+                    let normalizedLinks = rawData.links || rawData.audioUrl || [];
+                    if (typeof normalizedLinks === 'string') {
+                        normalizedLinks = [normalizedLinks];
+                    }
+                    const normalizedCover = rawData.coverUrl || rawData.cover || rawData.imageUrl || "https://placehold.co/150?text=No+Cover";
+
                     allPlaylists.push({
                         id: key,
-                        ...data[key]
+                        title: rawData.title || "Untitled",
+                        description: rawData.description || "",
+                        coverUrl: normalizedCover,
+                        links: normalizedLinks,
+                        clicks: rawData.clicks || 0,
+                        createdAt: rawData.createdAt || Date.now()
                     });
                 }
             }
@@ -657,7 +662,7 @@
                 
                 card.innerHTML = `
                     <div class="cover-wrapper">
-                        <img src="${escapeHtml(playlist.coverUrl)}" class="cover-img" alt="Cover">
+                        <img src="${escapeHtml(playlist.coverUrl)}" class="cover-img" alt="Cover" onerror="this.src='https://placehold.co/150?text=Error+Image'">
                     </div>
                     <div class="playlist-info">
                         <div class="info-title">
@@ -669,15 +674,13 @@
                     </div>
                 `;
 
-                // Handle click pada item playlist utama untuk play/stop
                 card.addEventListener("click", () => handlePlaylistClick(playlist));
                 mainPlaylistContainer.appendChild(card);
             });
         }
 
-        // --- 5. INTUITIVE AUDIO PLAYER LOGIC ---
+        // --- 5. AUDIO PLAYER LOGIC (HANYA LONCAT JIKA SEBUAH LINK MATI) ---
         function handlePlaylistClick(playlist) {
-            // Jika klik pada playlist yang sedang diputar -> Toggle Play/Stop
             if (currentPlaylistId === playlist.id) {
                 if (isAudioPlaying) {
                     audioPlayer.pause();
@@ -696,21 +699,16 @@
                 return;
             }
 
-            // Jika klik playlist baru yang berbeda:
-            // 1. Tambah Counter hit realtime di database Firebase
             const clickUpdateRef = ref(db, `playlists/${playlist.id}`);
             update(clickUpdateRef, { clicks: increment(1) });
 
-            // 2. Set State Audio ke playlist ini
             currentPlaylistId = playlist.id;
             currentPlaylistTracks = playlist.links || [];
             currentTrackIndex = 0;
             consecutiveErrorsCount = 0;
 
-            // Jika tidak ada link sama sekali di playlist, sistem langsung hapus karena sampah
             if (currentPlaylistTracks.length === 0) {
-                alert("Playlist tidak memiliki link audio aktif! Menghapus otomatis...");
-                autoDeletePlaylist(playlist.id);
+                alert("Playlist ini tidak memiliki tautan audio aktif!");
                 return;
             }
 
@@ -718,14 +716,23 @@
         }
 
         function playTrack() {
+            if (currentPlaylistTracks.length === 0) return;
+
             if (currentTrackIndex >= currentPlaylistTracks.length) {
-                currentTrackIndex = 0; // Balik ke lagu awal berurutan (Looping berputar)
+                currentTrackIndex = 0; // Looping balik ke track pertama
             }
 
-            // Proteksi: Jika semua link di playlist ini dicoba dan gagal TOTAL (tidak bisa diplay semua)
+            // Jika semua link di playlist tersebut bermasalah (consecutive error menyamai jumlah total track)
             if (consecutiveErrorsCount >= currentPlaylistTracks.length) {
-                alert(`Playlist bermasalah! Semua link audio mati/rusak. Sistem menghapus playlist ini secara permanen.`);
-                autoDeletePlaylist(currentPlaylistId);
+                console.log("Semua link audio di playlist ini tidak valid/mati.");
+                
+                // Beri info visual di bar bawah tanpa menghapus data apa pun dari database
+                const bar = document.getElementById("audio-status-indicator");
+                bar.style.backgroundColor = "#555555";
+                bar.innerHTML = `Semua link mati / tidak didukung browser.`;
+                
+                isAudioPlaying = false;
+                document.querySelectorAll(".playlist-card").forEach(el => el.classList.remove("playing"));
                 return;
             }
 
@@ -735,21 +742,18 @@
             const trackUrl = currentPlaylistTracks[currentTrackIndex];
             audioPlayer.src = trackUrl;
             
-            // Tampilkan bar status pemutaran
             updateStatusBarDisplay(titleText, true);
 
             audioPlayer.play().then(() => {
                 isAudioPlaying = true;
-                // Update visual border pada list utama
+                consecutiveErrorsCount = 0; // Reset counter error berturut-turut karena berhasil diputar
                 document.querySelectorAll(".playlist-card").forEach(el => el.classList.remove("playing"));
                 document.getElementById(`card-${currentPlaylistId}`)?.classList.add("playing");
             }).catch(err => {
-                // Tangani jika link mati saat awal play digagalkan browser/error resource
-                handleTrackPlaybackError();
+                if (audioPlayer.src) handleTrackPlaybackError();
             });
         }
 
-        // Event handler bawaan objek Audio HTML5
         audioPlayer.onended = () => {
             consecutiveErrorsCount = 0; 
             currentTrackIndex++;
@@ -757,24 +761,14 @@
         };
 
         audioPlayer.onerror = () => {
-            handleTrackPlaybackError();
+            if (audioPlayer.src) handleTrackPlaybackError();
         };
 
+        // Otomatis meloncat ke track berikutnya jika terjadi error tautan
         function handleTrackPlaybackError() {
             consecutiveErrorsCount++;
-            currentTrackIndex++; // Dilompati langsung ke link berikutnya
+            currentTrackIndex++; 
             playTrack();
-        }
-
-        function autoDeletePlaylist(id) {
-            // Stop player jika yang didelete adalah playlist aktif berjalan
-            if (currentPlaylistId === id) {
-                audioPlayer.pause();
-                currentPlaylistId = null;
-                isAudioPlaying = false;
-                document.getElementById("audio-status-indicator").style.display = "none";
-            }
-            remove(ref(db, `playlists/${id}`));
         }
 
         function updateStatusBarDisplay(title, playing) {
@@ -786,13 +780,14 @@
             }
             bar.style.backgroundColor = "#ff69b4";
             bar.style.display = "block";
+            bar.innerHTML = `Memutar: <span id="status-playlist-title"></span> (<span id="status-track-index"></span>/<span id="status-track-total"></span>)`;
             document.getElementById("status-playlist-title").innerText = title;
             document.getElementById("status-track-index").innerText = currentTrackIndex + 1;
             document.getElementById("status-track-total").innerText = currentPlaylistTracks.length;
         }
 
 
-        // --- 6. POP UP UTAMA KACA PEMBESAR (SEARCH FILTER FUNCTION) ---
+        // --- 6. POP UP CARI UTAMA ---
         const searchMainInput = document.getElementById("search-main-input");
         const searchMainResults = document.getElementById("search-main-results");
 
@@ -842,19 +837,17 @@
         });
 
 
-        // --- 7. POP UP HAPUS PLAYLIST (HANYA DARI POP-UP ADMIN) ---
+        // --- 7. POP UP HAPUS PLAYLIST (MANUAL OLEH ADMIN) ---
         const searchDeleteInput = document.getElementById("search-delete-input");
         const searchDeleteResults = document.getElementById("search-delete-results");
 
-        // Ketika tombol hapus di dalam panel admin diklik:
         document.getElementById("delete-trigger-btn").addEventListener("click", () => {
-            closeModal("admin-modal"); // Menutup pop-up Admin terlebih dahulu
+            closeModal("admin-modal"); 
             searchDeleteInput.value = "";
             searchDeleteResults.innerHTML = `<p style="color: #666; text-align: center; font-size: 14px;">Gunakan kolom cari di atas.</p>`;
             openModal("delete-modal");
         });
         
-        // Tombol kembali di pop-up hapus mengembalikan admin ke pop-up kelola playlist
         document.getElementById("delete-close-btn").addEventListener("click", () => {
             closeModal("delete-modal");
             openModal("admin-modal");
@@ -892,13 +885,19 @@
                     <button class="btn-delete-x" title="Hapus Permanen">X</button>
                 `;
 
-                // Event listener Tombol X untuk menghapus permanen
                 row.querySelector(".btn-delete-x").addEventListener("click", (e) => {
                     e.stopPropagation(); 
                     if (confirm(`Apakah Anda yakin ingin menghapus playlist "${p.title}" secara PERMANEN dari database?`)) {
-                        autoDeletePlaylist(p.id);
-                        closeModal("delete-modal"); 
-                        alert("Playlist telah berhasil dihapus permanen.");
+                        if (currentPlaylistId === p.id) {
+                            audioPlayer.pause();
+                            currentPlaylistId = null;
+                            isAudioPlaying = false;
+                            document.getElementById("audio-status-indicator").style.display = "none";
+                        }
+                        remove(ref(db, `playlists/${p.id}`)).then(() => {
+                            closeModal("delete-modal"); 
+                            alert("Playlist telah berhasil dihapus permanen.");
+                        });
                     }
                 });
 
@@ -906,7 +905,6 @@
             });
         }
 
-        // Sanitisasi HTML string mencegah XSS Injection
         function escapeHtml(text) {
             if (!text) return "";
             return text
@@ -916,7 +914,6 @@
                 .replace(/"/g, "&quot;")
                 .replace(/'/g, "&#039;");
         }
-
     </script>
 </body>
 </html>
